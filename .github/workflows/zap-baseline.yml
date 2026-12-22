@@ -1,0 +1,60 @@
+name: Web security demo
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  zap:
+    name: ZAP Baseline
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Start app and run ZAP Baseline
+        shell: bash
+        run: |
+          mkdir -p zap-out
+          chmod a+w zap-out
+          printf '10021\tFAIL\tRequire X-Content-Type-Options\n' > zap-out/rules.tsv
+
+          python3 -u app.py > zap-out/app.log 2>&1 &
+          app_pid=$!
+          trap 'kill "$app_pid" 2>/dev/null || true' EXIT
+
+          curl --fail --silent --show-error \
+            --retry 20 --retry-connrefused --retry-delay 1 --max-time 3 \
+            --dump-header zap-out/response-headers.txt --output /dev/null \
+            http://127.0.0.1:8000/
+
+          zap_status=0
+          docker run --rm --network host \
+            -v "$PWD/zap-out:/zap/wrk:rw" \
+            ghcr.io/zaproxy/zaproxy@sha256:d0fa70b1d435b883ed66ab97f8b50a5406dc75e9fbaeef80a8884293c8f9437c \
+            zap-baseline.py -t http://127.0.0.1:8000/ \
+            -c rules.tsv -I -T 3 \
+            -r report.html -J report.json || zap_status=$?
+
+          echo "ZAP exit code: $zap_status"
+          test -s zap-out/report.html
+          test -s zap-out/report.json
+          exit "$zap_status"
+
+      - name: Upload ZAP reports and evidence
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: zap-baseline-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            zap-out/report.html
+            zap-out/report.json
+            zap-out/response-headers.txt
+            zap-out/app.log
