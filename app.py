@@ -2,6 +2,10 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 
 class DemoHandler(BaseHTTPRequestHandler):
+    def end_headers(self):
+        self.send_header("X-Content-Type-Options", "nosniff")
+        super().end_headers()
+
     def do_GET(self):
         if self.path != "/":
             self.send_error(404)
