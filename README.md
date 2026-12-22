@@ -65,16 +65,24 @@ git push
 
 GitHub chạy lại workflow trên cùng pull request. Mở run của commit mới nhất trong **Checks**, tải artifact và giải nén vào thư mục `after`.
 
-## 5. So sánh hai lần chạy
+## 5. Kết quả trên GitHub Actions
+
+Hai lượt chạy dùng ZAP Baseline 2.17.1 trên cùng [pull request #1](https://github.com/phucvh2410793/zap-baseline-cicd-demo/pull/1). Commit thứ hai thêm header `X-Content-Type-Options: nosniff` và dùng cùng cấu hình quét.
 
 | Bằng chứng | Trước khi sửa | Sau khi sửa |
 | --- | --- | --- |
-| `response-headers.txt` | Thiếu `X-Content-Type-Options` | Có `X-Content-Type-Options: nosniff` |
-| `report.html` và `report.json` | Có cảnh báo `10021` | Cảnh báo `10021` biến mất |
-| Log ZAP | Kỳ vọng `ZAP exit code: 1` | Kỳ vọng `ZAP exit code: 0` |
-| Check trên pull request | Đỏ | Xanh |
+| Commit | `af58917` | `ea8ccf9` |
+| Header trong `response-headers.txt` | Thiếu `X-Content-Type-Options` | `X-Content-Type-Options: nosniff` |
+| Rule `10021` trong báo cáo | Có cảnh báo **X-Content-Type-Options Header Missing** | Cảnh báo biến mất |
+| Số loại cảnh báo trong báo cáo JSON | 7 | 6 |
+| Mã thoát ZAP | `1` | `0` |
+| Trạng thái workflow | Thất bại theo chính sách kiểm tra | Thành công |
+| Lượt chạy | [Xem run trước khi sửa](https://github.com/phucvh2410793/zap-baseline-cicd-demo/actions/runs/50989007078) | [Xem run sau khi sửa](https://github.com/phucvh2410793/zap-baseline-cicd-demo/actions/runs/50989383685) |
+| Artifact | [Tải báo cáo trước khi sửa](https://github.com/phucvh2410793/zap-baseline-cicd-demo/actions/runs/50989007078/artifacts/17517956873) | [Tải báo cáo sau khi sửa](https://github.com/phucvh2410793/zap-baseline-cicd-demo/actions/runs/50989383685/artifacts/17517609496) |
 
-Khi trình bày, chụp trạng thái check và đặt hai báo cáo cạnh nhau. Đối chiếu cảnh báo theo mã `10021`. Tổng số cảnh báo có thể vẫn lớn hơn 0 vì workflow cho phép các mục `WARN` khác.
+Rule `10021` được đặt thành `FAIL` để minh họa điều kiện chặn. Sau khi sửa header, sáu loại cảnh báo còn lại ở mức `WARN` theo cấu hình pipeline, nên job trả mã `0` khi dùng cờ `-I`.
+
+Mỗi artifact chứa `report.html`, `report.json`, `response-headers.txt` và `app.log`. Khi đưa kết quả vào báo cáo, dùng hai file header để xác nhận thay đổi HTTP và hai báo cáo ZAP để đối chiếu rule `10021`. Repo ở chế độ riêng tư, nên người tải cần đăng nhập GitHub và có quyền đọc repo.
 
 Nếu job đỏ mà thiếu báo cáo, mở log của bước quét và xem `app.log` trong artifact nếu có. Mã `1` kèm báo cáo và rule `10021` là kết quả dự kiến ở lượt đầu. Lỗi khởi động app, tải image hoặc tạo báo cáo cần xử lý trước khi so sánh.
 
